@@ -60,4 +60,3 @@ Verification: 15 unit tests passed locally. A Tkinter smoke test under Xvfb exer
 
 The engine is independent of rendering and uses an injectable random seed for deterministic tests. The GUI accumulates elapsed time and caps unusually long frames, then runs fixed simulation steps. Focus loss pauses play. Scores use a bounded heap and are written via a temporary file and replacement; a corrupt or unavailable file falls back to an empty leaderboard. The game is intentionally offline. Artwork is drawn programmatically; it does not use the original Flappy Bird assets.
 
-AI-assisted portfolio implementation. Review, run and modify the code yourself before presenting it in an interview.
