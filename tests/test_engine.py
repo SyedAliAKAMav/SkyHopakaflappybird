@@ -29,6 +29,33 @@ class EngineTests(unittest.TestCase):
     def test_death_stops_simulation(self):
         g=Game();g.flap();g.y=FLOOR;g.v=1;g.step();self.assertEqual(g.state,'over');s=g.ticks;g.step();self.assertEqual(g.ticks,s)
 
+    def test_seeded_replay(self):
+        first, second = Game(42), Game(42)
+        for tick in range(360):
+            if tick % 60 == 0:
+                first.flap()
+                second.flap()
+            first.step()
+            second.step()
+            self.assertEqual(
+                (first.state, first.y, first.v, first.score, first.ticks, first.pipes),
+                (second.state, second.y, second.v, second.score, second.ticks, second.pipes),
+            )
+
+    def test_pause_freezes_obstacles_and_score(self):
+        g = Game(9)
+        g.flap()
+        g.step()
+        g.toggle_pause()
+        snapshot = (g.y, g.v, g.score, g.ticks, tuple(p.x for p in g.pipes))
+        for _ in range(120):
+            g.step()
+        self.assertEqual(snapshot, (g.y, g.v, g.score, g.ticks, tuple(p.x for p in g.pipes)))
+        g.toggle_pause()
+        g.step()
+        self.assertEqual(g.ticks, snapshot[3] + 1)
+
+
 class ScoreTests(unittest.TestCase):
     def test_heap_and_persistence(self):
         with tempfile.TemporaryDirectory() as d:
@@ -41,3 +68,19 @@ class ScoreTests(unittest.TestCase):
     def test_invalid_score(self):
         with tempfile.TemporaryDirectory() as d:
             b=Leaderboard(Path(d)/'scores.json');self.assertRaises(ValueError,b.add,-1);self.assertRaises(ValueError,b.add,True)
+
+    def test_loading_mixed_scores_keeps_only_valid_top_entries(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'scores.json'
+            p.write_text('[12, true, -3, 4, 9, 9, "100", 2.5, null]')
+            self.assertEqual(Leaderboard(p, 3).scores(), [12, 9, 9])
+
+    def test_single_entry_heap_retains_personal_best(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'nested' / 'scores.json'
+            board = Leaderboard(p, limit=1)
+            for score in [0, 4, 4, 2, 10, 5]:
+                board.add(score)
+            self.assertEqual(board.scores(), [10])
+            board.save()
+            self.assertEqual(Leaderboard(p, 1).scores(), [10])
