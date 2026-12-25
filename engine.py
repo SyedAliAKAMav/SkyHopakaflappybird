@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import heapq
 import random
 import json
+import tempfile
 from pathlib import Path
 
 WIDTH, HEIGHT, FLOOR = 480, 640, 570
@@ -88,7 +89,8 @@ class Game:
 class Leaderboard:
     """Bounded min-heap; ties are allowed, each entry is a finished run."""
     def __init__(self, path, limit=5):
-        if limit < 1: raise ValueError('limit must be positive')
+        if type(limit) is not int or limit < 1:
+            raise ValueError('limit must be a positive integer')
         self.path, self.limit, self.heap = Path(path), limit, []
         try:
             data = json.loads(self.path.read_text(encoding='utf-8'))
@@ -106,6 +108,16 @@ class Leaderboard:
 
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        temp=self.path.with_suffix('.tmp')
-        temp.write_text(json.dumps(self.scores()),encoding='utf-8')
-        temp.replace(self.path)
+        # Each save owns its temporary file, avoiding collisions between processes.
+        temp = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode='w', encoding='utf-8', dir=self.path.parent,
+                prefix=f'.{self.path.name}.', suffix='.tmp', delete=False,
+            ) as stream:
+                temp = Path(stream.name)
+                json.dump(self.scores(), stream)
+            temp.replace(self.path)
+        finally:
+            if temp is not None:
+                temp.unlink(missing_ok=True)
